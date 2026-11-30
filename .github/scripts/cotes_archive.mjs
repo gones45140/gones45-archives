@@ -110,6 +110,32 @@ const dec = (v) => {
   if (isNaN(m)) return 0; if (Math.abs(m) >= 100 && Math.abs(m) % 1 === 0) return Math.round((m > 0 ? m / 100 + 1 : 100 / Math.abs(m) + 1) * 100) / 100;
   return m > 1 ? m : 0;
 };
+/* 20261130i : cotes touchdown NFL lues sur la page ESPN « Odds » du match (voir plus bas). Renvoie { idEspn: { n, ab, o: { '29'|'31'|'32'|'33': cote } } }. */
+const TD_COL = { 'FIRST TD': '29', 'ANYTIME TD': '31', '2+ TDS': '32', '3+ TDS': '33' };
+async function tdPage(id) {
+  const R = {};
+  try {
+    let html = '';
+    for (let i = 0; i < 2 && !html; i++) { try { const r = await fetch(`https://www.espn.com/nfl/odds/_/gameId/${id}`, { headers: { 'User-Agent': 'Mozilla/5.0 (GONES45 archive)' } }); if (r.ok) html = await r.text(); } catch (e) {} if (!html) await pause(1000); }
+    const m = "window['__espnfitt__']=", a = html.indexOf(m); if (a < 0) return R;
+    const b = html.indexOf(';</script>', a); if (b < 0) return R;
+    const D = JSON.parse(html.slice(a + m.length, b));
+    const pbs = ((((D.page || {}).content || {}).gamepackage || {}).propBets) || [];
+    for (const g of pbs) {
+      if (!/touchdown scorer/i.test(g.displayName || '')) continue;
+      for (const mk of g.markets || []) {
+        const col = (mk.headers || []).map((h) => TD_COL[String(h).trim().toUpperCase()] || '');
+        for (const sel of mk.selections || []) {
+          const aid = String(sel.id || ''); if (!aid) continue;
+          const r = R[aid] || (R[aid] = { n: sel.displayName || '', ab: String(sel.subtext || '').split(' ')[0] || '', o: {} });
+          (sel.values || []).forEach((v, i) => { const d = dec(v && v.odds); if (col[i] && d > 1 && !(v && v.suspended)) r.o[col[i]] = d; });
+          if (!Object.keys(r.o).length) delete R[aid];
+        }
+      }
+    }
+  } catch (e) { console.log('🏈 TD page ESPN ' + id + ' illisible : ' + (e.message || e)); }
+  return R;
+}
 const cotePb = (x) => { let d = dec((x.odds || {}).decimal); const ov = (x.current || {}).over || {}; if (!(d > 1)) d = dec(ov.decimal ?? ov.value); if (!(d > 1)) d = dec((x.odds || {}).american) || dec(ov.american); return d > 1 ? d : 0; };
 
 const maintenant = Date.now(), fichiers = {};
@@ -166,6 +192,21 @@ for (const [sp, lg] of (RAT ? [] : LIGUES)) {
         if (Object.keys(J).length) { fiche.j = J; nJ += Object.keys(J).length; }
         if (T.h.length || T.a.length) fiche.teq = T;
         if (B.length >= 2) fiche.bts = { o: B[0], n: B[1] };   // ordre reçu = oui puis non (comme la page ESPN)
+      }
+      /* 20261130i (Antoine « oui ») : cotes TOUCHDOWN NFL. L'API core (propBets 29-33) n'a AUCUN prix (relevé 25-29/11 : 0 sur ~130 lignes / match),
+         mais la page ESPN « Odds » du match les écrit dans son bloc de données (window['__espnfitt__'] → page.content.gamepackage.propBets,
+         « Touchdown Scorer Props », source d'Antoine du 30/11 : Panthers @ Buccaneers 401873094). Même donnée DraftKings que les propBets ESPN,
+         lue sur espn.com (jamais sur DraftKings). ~8 joueurs par match seulement (ceux qu'ESPN affiche). Rangé comme les autres lignes joueurs :
+         fiche.j[id].o['29'] 1er TD, '31' TD à tout moment, '32' 2 TD ou +, '33' 3 TD ou + → [[null, cote décimale]] (lu par l'appli tel quel).
+         Page changée / illisible → rien de rangé, le robot continue (et l'ancien passage reste gardé, cf. fusion plus bas). */
+      if (sp === 'football' && lg === 'nfl') {
+        const tdp = await tdPage(e.id); let nTd = 0;
+        for (const [aid, r] of Object.entries(tdp)) {
+          const J0 = fiche.j || (fiche.j = {}); const k = r.ab && r.ab === fiche.h.ab ? 'h' : (r.ab && r.ab === fiche.a.ab ? 'a' : '');
+          const jj = J0[aid] || (J0[aid] = { n: r.n, k, o: {} }); if (!jj.k && k) jj.k = k;
+          for (const [ty, d] of Object.entries(r.o)) { jj.o[ty] = [[null, d]]; nTd++; }
+        }
+        console.log('🏈 TD page ESPN ' + e.id + ' : ' + Object.keys(tdp).length + ' joueurs, ' + nTd + ' cotes');
       }
       const cle = FMOIS(sp, lg, new Date(t).toISOString().slice(0, 7)).replace(/\.json$/, ''); touchees.add(sp + '|' + lg);
       (fichiers[cle] = fichiers[cle] || {})[String(e.id)] = fiche; nEv++;
