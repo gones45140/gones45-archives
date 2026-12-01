@@ -96,5 +96,25 @@ await passe(resumes, async (x) => {
 });
 console.log(`miroir : ${resumes.length} résumés (compos) relus`);
 await passe(classements, async (x) => { const s = await lire(`/apis/v2/sports/${x.sp}/${x.lg}/standings` + (x.sp === 'rugby' ? '?season=' + (new Date().getUTCMonth() >= 6 ? new Date().getUTCFullYear() + 1 : new Date().getUTCFullYear()) : '')); if (s && (s.children || s.standings)) ecrire(x.f, alleger(s)); });
+// 01/12 (Antoine, classement NHL : « on pourrait avoir par conférence voire par division pour tous les sports US ») : le standings.json
+// ci-dessus n'a que les conférences ; ?level=3 donne conférences → divisions. On ne garde que la table équipe → { c, d } (petite),
+// miroir/<sp>/<lg>/divisions.json, relue une fois par jour (les divisions ne bougent pas en cours de saison).
+for (const [sp, lg] of LIGUES.filter(x => /^(nhl|nba|nfl|mlb)$/.test(x[1]))) {
+  const f = `miroir/${sp}/${lg}/divisions.json`, d0 = lireFichier(f);
+  if (d0 && d0._m && auj - d0._m.t < 20 * 3600e3) continue;
+  const s = await lire(`/apis/v2/sports/${sp}/${lg}/standings?level=3`); if (!s || !Array.isArray(s.children)) { console.log(`divisions ${lg} : rien`); continue; }
+  const E = {}, R = [];
+  for (const c of s.children) {
+    const cn = c.name || c.abbreviation || '', ca = c.abbreviation || '';
+    const subs = Array.isArray(c.children) && c.children.length ? c.children : [{ name: '', standings: c.standings }];
+    for (const dv of subs) {
+      const ent = (dv.standings && dv.standings.entries) || [];
+      R.push(`${cn} / ${dv.name || '-'} : ${ent.length}`);
+      for (const e of ent) { const t = e.team || {}; if (t.id) E[String(t.id)] = { c: cn, ca: ca, d: dv.name || '', da: dv.abbreviation || '', n: t.displayName || '' }; }
+    }
+  }
+  console.log(`divisions ${lg} : ${R.join(' | ')}`);
+  if (Object.keys(E).length) ecrire(f, { e: E });
+}
 await passe(autres, jour);
 console.log(`miroir : ${travail.length} jours à relire, ${classements.length} classements ; ${nReq} demandes, ${nEcrits} fichiers écrits, ${nErreurs} échecs, ${Math.round((Date.now() - T0) / 1000)} s`);
