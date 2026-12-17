@@ -430,7 +430,7 @@ console.log(`Loi des séries : ${nMatchs} matchs dans les 24 h, ${out.length} p�
      core API …/seasons/2027/futures → items « NBA - Winner », futures[0].books[{ team.$ref …/teams/<id>, value « +310 » }]) :
      cote DraftKings pour le TITRE (américaine) gardée dans fut sur chaque pépite NBA / NHL / NFL / MLB (neuves + 120 derniers jours),
      pour filtrer ensuite les équipes que le bookmaker juge très faibles. */
-  { const FL = { nba: ['basketball', 'NBA'], nhl: ['hockey', 'NHL'], nfl: ['football', 'NFL'], mlb: ['baseball', 'MLB'] }, FUT = {};
+  { const FL = { nba: ['basketball', 'NBA'], nhl: ['hockey', 'NHL'], nfl: ['football', 'NFL'], mlb: ['baseball', 'MLB'] }, FUT = {}, FUTY = {};
     for (const lg of Object.keys(FL)) {
       const y0 = new Date(now).getUTCFullYear();
       for (const y of [y0 + 1, y0]) {
@@ -440,13 +440,21 @@ console.log(`Loi des séries : ${nMatchs} matchs dans les 24 h, ${out.length} p�
           const it = (j.items || []).find((f) => /winner|champion|super bowl|stanley cup|world series/i.test(f.name || '') && !/trophy|mvp|award|rookie|player|coach|leader|cy young|heisman/i.test(f.name || '') && !/conference|division|league -|east|west|american|national|afc|nfc/i.test(String(f.name || '').replace(/^\w+\s*- /, '')));   /* 20261116g : NHL avait pris « Hart Trophy Winner » */
           const bk = it && it.futures && it.futures[0] && it.futures[0].books; if (!bk || !bk.length) continue;
           const M = {}; for (const b of bk) { const id = (/teams\/(\d+)/.exec((b.team && b.team.$ref) || '') || [])[1]; const v = parseInt(String(b.value || '').replace('+', ''), 10); if (id && !isNaN(v)) M[id] = v; }
-          FUT[lg] = M; console.log('futures ' + lg + ' ' + y + ' (' + it.name + ') : ' + Object.keys(M).length + ' équipes'); break;
+          FUT[lg] = M; FUTY[lg] = y; console.log('futures ' + lg + ' ' + y + ' (' + it.name + ') : ' + Object.keys(M).length + ' équipes'); break;
         } catch (e) {}
       }
     }
     /* 20261116h (Antoine : « les 6 dernières, que l'on ne joue pas, on est d'accord ») : rang depuis la PLUS MAUVAISE cote titre (fr = 1 → la
        moins cotée de la ligue), relu chaque matin → s'ajuste tout seul en cours de saison ; l'appli ne compte pas fr ≤ 6. */
     const RG = {}; for (const lg in FUT) { const ids = Object.keys(FUT[lg]).sort((a, b) => FUT[lg][b] - FUT[lg][a]); RG[lg] = {}; ids.forEach((id, i) => { RG[lg][id] = i + 1; }); }
+    /* 20261217a (Antoine : « 50 contre 1 en début de saison », sinon une équipe moyenne finit vite écartée) : INSTANTANÉ de la cote titre
+       la 1re fois qu'une saison ESPN est vue (loi/fut0.json { 'nba|2027': { t, v: { idÉquipe: cote } } }, jamais réécrit, équipes manquantes
+       ajoutées) → x.fut0 sur les pépites neuves ; l'appli (_g45LoiFut0) prend la plus ancienne cote de la saison. Les futures de la saison
+       suivante sont publiées dès l'été → instantané d'AVANT la reprise à partir de 2027-28. */
+    const F0 = lireJ('loi/fut0.json') || {}; let f0m = 0;
+    for (const lg in FUT) { const k = lg + '|' + FUTY[lg]; if (!F0[k]) { F0[k] = { t: now, v: {} }; f0m = 1; } for (const id in FUT[lg]) if (F0[k].v[id] == null) { F0[k].v[id] = FUT[lg][id]; f0m = 1; } }
+    if (f0m) fs.writeFileSync('loi/fut0.json', JSON.stringify(F0));
+    for (const x of [].concat(H.L, out)) { if (now - x.t > 2 * 864e5) continue; const xid = String(x.jo ? x.tid : x.id), q = FUTY[x.lg] && F0[x.lg + '|' + FUTY[x.lg]]; if (x.fut0 == null && q && q.v[xid] != null) x.fut0 = q.v[xid]; }
     for (const x of [].concat(H.L, out)) {
       const xid = String(x.jo ? x.tid : x.id);   /* 20261118h : joueur → cote titre de son équipe */
       if (!FUT[x.lg] || now - x.t > 120 * 864e5 || FUT[x.lg][xid] == null) continue;
