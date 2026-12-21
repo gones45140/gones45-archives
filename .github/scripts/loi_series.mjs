@@ -533,7 +533,8 @@ console.log(`Loi des séries : ${nMatchs} matchs dans les 24 h, ${out.length} p�
     let sa = []; try { sa = fs.readdirSync(base).filter((q) => /^\d{4}(-\d{2})?$/.test(q)).sort().slice(-2); } catch (e) {}
     let m = null; for (const s0 of sa) { const q = lireJ(`${base}/${s0}/equipes/${x.id}.json`); const y = q && (q.m || []).find((z) => String(z[2]) === eid); if (y) m = y; }
     if (m && m[4] && m[4][0] != null && m[4][1] != null) { const dom = m[3] === 'h', p = dom ? +m[4][0] : +m[4][1], c = dom ? +m[4][1] : +m[4][0];
-      x.r = f(p, c, m[6] ? 1 : 0) ? 1 : 0; x.sc = p + '-' + c + (US.has(x.sp) && m[6] ? ' (prol.)' : ''); regles++; }
+      x.r = f(p, c, m[6] ? 1 : 0) ? 1 : 0; x.sc = p + '-' + c + (US.has(x.sp) && m[6] ? ' (prol.)' : ''); regles++;
+      if (x.k === 'vq' && p === c) { x.r = -1; x.sc += ' · remboursé'; } }   /* 20261220s : « Vainqueur » à égalité après prolongation (nul NFL) = remboursé par le book */
     else if (x.t < now - 10 * 864e5) { x.r = -1; regles++; }
   }
   H.L.sort((a, b) => b.t - a.t); H.at = now;
