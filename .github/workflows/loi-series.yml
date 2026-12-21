@@ -25,11 +25,14 @@ jobs:
           node-version: '22'
       - name: Loi des séries
         run: node .github/scripts/loi_series.mjs
+      - name: Défense par poste NFL (20261220u)
+        continue-on-error: true
+        run: node .github/scripts/defense_postes.mjs
       - name: Enregistrement
         run: |
           git config user.name "Loi des séries"
           git config user.email "actions@users.noreply.github.com"
-          git add loi
+          git add loi cotes/football-us/nfl/postes.json cotes/football-us/nfl/*/defense_postes.json 2>/dev/null || git add loi
           if git diff --cached --quiet; then echo "Rien de nouveau"; exit 0; fi
           git commit -m "Loi des séries $(TZ=Europe/Paris date +'%d/%m %Hh%M')"
           for i in 1 2 3 4 5; do
