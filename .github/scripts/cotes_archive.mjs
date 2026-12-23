@@ -628,12 +628,15 @@ if (HCL) {
     const L = LIGUES.find((x) => x[1] === lgX); if (!L) { console.log('ligue inconnue ' + lgX); continue; }
     const [sp, lg] = L, B = BASE(sp, lg);
     let sas = []; try { sas = fs.readdirSync(B).filter((d) => /^\d{4}(-\d{2})?$/.test(d)); } catch (e) {}
-    let n = 0, ok = 0, okm = 0;
+    let n = 0, ok = 0, okm = 0, nfx = 0;
     for (const sa of sas) {
       let F = []; try { F = fs.readdirSync(`${B}/${sa}/matchs`).filter((f) => /\.json$/.test(f)); } catch (e) { continue; }
       for (const f of F) {
         const p = `${B}/${sa}/matchs/${f}`; let D = {}; try { D = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { continue; }
         const manque = (x) => !(x.hc && x.hc.L != null) || !(x.tot && x.tot.L != null) || !(x.ml && (x.ml.h > 1 || x.ml.a > 1));
+        /* 20261223b (Antoine : « faut le faire ») : NHL 2022-23 / 2023-24, cotes vainqueur du pickcenter (Unibet) IMPOSSIBLES (ex. −115 / +250,
+           marge −16 %) → ML_FAUX=1 efface toute cote vainqueur hors « core » dont la marge est négative (1/h + 1/a < 1), puis la relit chez core */
+        if (process.env.ML_FAUX) for (const x of Object.values(D)) { const m = x.ml; if (m && m.src !== 'core' && m.h > 1 && m.a > 1 && !(m.d > 1) && 1 / m.h + 1 / m.a < 1) { delete x.ml; delete x.hcv; nfx++; } }
         if (process.env.HC_REFAIRE) for (const x of Object.values(D)) { if (x.tot && x.tot.src === 'core') delete x.tot; if (x.hc && x.hc.src === 'core') delete x.hc; delete x.hcv; }   /* 20261103j : refaire les lignes « core » avec la règle de la ligne principale */
         const ids = Object.keys(D).filter((id) => D[id].f && manque(D[id]) && !D[id].hcv); if (!ids.length) continue;   /* hcv : déjà demandé, rien chez ESPN */
         for (let i = 0; i < ids.length; i += 6) {
@@ -645,7 +648,7 @@ if (HCL) {
             const eq2 = (a, b) => { const x = dec(a), y = dec(b); return x >= 1.5 && x <= 2.7 && y >= 1.5 && y <= 2.7; };
             /* hockey : le « puck line » ±1,5 a des cotes déséquilibrées par nature (ex. 2,40 / 1,57) → fourchette 1,15-4,00 pour le handicap NHL */
             const eqS = sp === 'hockey' ? (a, b) => { const x = dec(a), y = dec(b); return x >= 1.15 && x <= 4 && y >= 1.15 && y <= 4; } : eq2;
-            const oS = it.find((x) => !isNaN(parseFloat(x.spread)) && eqS((x.homeTeamOdds || {}).spreadOdds, (x.awayTeamOdds || {}).spreadOdds)), oT = it.find((x) => !isNaN(parseFloat(x.overUnder)) && eq2(x.overOdds, x.underOdds)), oM = it.find((x) => dec((x.homeTeamOdds || {}).moneyLine) > 1 || dec((x.awayTeamOdds || {}).moneyLine) > 1);
+            const oS = it.find((x) => !isNaN(parseFloat(x.spread)) && eqS((x.homeTeamOdds || {}).spreadOdds, (x.awayTeamOdds || {}).spreadOdds)), oT = it.find((x) => !isNaN(parseFloat(x.overUnder)) && eq2(x.overOdds, x.underOdds)), oM = it.find((x) => { const h = dec((x.homeTeamOdds || {}).moneyLine), w = dec((x.awayTeamOdds || {}).moneyLine), d = dec((x.drawOdds || {}).moneyLine); return (h > 1 || w > 1) && !(h > 1 && w > 1 && !(d > 1) && 1 / h + 1 / w < 1); });   /* 20261223b : marge négative = cote fausse, fournisseur suivant */
             if (!(x0.hc && x0.hc.L != null) && oS) { x0.hc = { L: parseFloat(oS.spread), h: dec((oS.homeTeamOdds || {}).spreadOdds), a: dec((oS.awayTeamOdds || {}).spreadOdds), src: 'core' }; ok++; }
             if (!(x0.tot && x0.tot.L != null) && oT) x0.tot = { L: parseFloat(oT.overUnder), o: dec(oT.overOdds), u: dec(oT.underOdds), src: 'core' };   /* 20261103d */
             if (!(x0.ml && (x0.ml.h > 1 || x0.ml.a > 1)) && oM) { x0.ml = { h: dec((oM.homeTeamOdds || {}).moneyLine), a: dec((oM.awayTeamOdds || {}).moneyLine), d: dec((oM.drawOdds || {}).moneyLine), src: 'core' }; okm++; }   /* 20261103i */
@@ -654,7 +657,7 @@ if (HCL) {
         }
         fs.writeFileSync(p, JSON.stringify(D));
       }
-      console.log(`🎯 ${lg} ${sa} : handicaps ${ok}, 1N2 ${okm} trouvés sur ${n} demandés (cumul)`);
+      console.log(`🎯 ${lg} ${sa} : handicaps ${ok}, 1N2 ${okm} trouvés sur ${n} demandés (cumul)` + (nfx ? `, ${nfx} cotes vainqueur fausses effacées` : ''));
     }
     indexer(sp, lg);
   }
@@ -695,7 +698,8 @@ if (RAT) {
         f.ml = { h: dec(H.moneyLine), a: dec(A.moneyLine), d: dec((o.drawOdds || {}).moneyLine) };
         const s2 = parseFloat(o.spread); f.hc = { L: isNaN(s2) ? null : s2, h: dec(H.spreadOdds), a: dec(A.spreadOdds) };
         const ou = parseFloat(o.overUnder); f.tot = { L: isNaN(ou) ? null : ou, o: dec(o.overOdds), u: dec(o.underOdds) };
-        if (!(f.ml.h > 1 || f.ml.a > 1)) delete f.ml; if (!(f.hc.h > 1 || f.hc.a > 1)) delete f.hc; if (!(f.tot.o > 1 || f.tot.u > 1) || f.tot.L == null) delete f.tot;
+        if (!(f.ml.h > 1 || f.ml.a > 1) || (f.ml.h > 1 && f.ml.a > 1 && !(f.ml.d > 1) && 1 / f.ml.h + 1 / f.ml.a < 1)) delete f.ml;   /* 20261223b : marge négative = cote fausse (pickcenter Unibet NHL 2022-24) */
+        if (!(f.hc.h > 1 || f.hc.a > 1)) delete f.hc; if (!(f.tot.o > 1 || f.tot.u > 1) || f.tot.L == null) delete f.tot;
       }
       try { feuille(f, sm, sp, String(e.id)); } catch (x) {}
       try { await rugbyActions(f, sp, lg, String(e.id)); } catch (x) {}   /* 20261103l */
