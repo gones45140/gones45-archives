@@ -28,7 +28,11 @@ const LIGUES = [
   // (2026 = 36 matchs, France 6 ; France – Afrique du Sud 603999, compos 23 joueurs), 289234 tests internationaux (France 4 à 6 par an), 164205 Coupe du monde (2023 : 45)
   ['rugby', '17567'], ['rugby', '289234'], ['rugby', '164205'],
   // 20261113l (Antoine « oui ») : Rugby Championship (hémisphère Sud, sondé le 13/11 : 244293)
-  ['rugby', '244293']
+  ['rugby', '244293'],
+  // 20261231b (Antoine : « on a pas le basket australien » → tuile NBL dans l'appli, puis « oui go archive ») : SONDÉ le 31/12 : ESPN basketball/nbl
+  // scoreboard par mois (≈ 35 matchs / mois, 2022-23 → 2026-27), summary avec feuille joueurs (MIN PTS REB AST 3PT…) + quart-temps ; AUCUNE cote
+  // (pickcenter / odds vides) → fiches sans cote, score + feuille. Saison septembre → avril = rangement juillet → juin, comme la NBA.
+  ['basketball', 'nbl']
 ];
 // saisons sur l'ANNÉE CIVILE (MLB, Brésil, Argentine, sélections nationales) : dossier « 2026 » au lieu de « 2026-27 »
 const CIVIL = new Set(['244293', '17567', '289234', '164205', '180659', '3', 'mlb', 'bra.1', 'arg.1', 'fifa.friendly', 'uefa.nations', 'fifa.worldq.uefa', 'fifa.world', 'uefa.euro', 'uefa.euroq', 'conmebol.america', 'caf.nations', 'caf.nations_qual', 'fifa.worldq.conmebol', 'fifa.worldq.caf', 'fifa.worldq.afc', 'fifa.worldq.concacaf', 'fifa.worldq.ofc', 'concacaf.gold', 'concacaf.nations.league', 'afc.asian.cup']);   /* 20261113j */
