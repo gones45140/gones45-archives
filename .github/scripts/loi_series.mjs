@@ -549,10 +549,10 @@ console.log(`Loi des séries : ${nMatchs} matchs dans les 24 h, ${out.length} p�
    court des archives (equipes.json de la dernière saison). Sortie : loi/equipes.json { at, L: [[sp, lg, ligue, id, nom, logo], …] }. */
 {
   const IX = [], vusE = new Set();
-  for (const [sp, lg] of [...LIGUES, ['hockey', 'khl']]) {   /* 20261106m : + KHL (archive khl.yml) */
+  for (const [sp, lg] of [...LIGUES, ['hockey', 'khl'], ['basketball', 'nbl']]) {   /* 20261106m : + KHL (archive khl.yml) ; 20261231e : + 🇦🇺 NBL (capture « Cairns taipans » → « Aucune équipe trouvée ») */
     if (/^uefa\./.test(lg)) continue;   // coupes d'Europe : les clubs sont déjà dans leur championnat
     const st = lireJ(`miroir/${sp}/${lg}/standings.json`), noms = {};
-    let ligN = (st && (st.abbreviation || st.name)) || { '270559': 'Top 14', '271937': 'Champions Cup', '272073': 'Challenge Cup', '3': 'NRL', khl: 'KHL' }[lg]   /* 20261114g (capture « Toulon · URC », « Stade Toulousain · Premiership ») : vrais noms des 2 coupes */ || '';
+    let ligN = (st && (st.abbreviation || st.name)) || { '270559': 'Top 14', '271937': 'Champions Cup', '272073': 'Challenge Cup', '3': 'NRL', khl: 'KHL', nbl: 'NBL' }[lg]   /* 20261114g (capture « Toulon · URC », « Stade Toulousain · Premiership ») : vrais noms des 2 coupes */ || '';
     if (st) JSON.stringify(st, (k, v) => { if (v && v.team && v.team.id && v.team.displayName && !noms[v.team.id]) { const Lg = v.team.logos || []; noms[v.team.id] = [v.team.displayName, (Lg.find((x) => (x.rel || []).includes('dark')) || Lg[0] || {}).href || '']; } return v; });
     const base = `cotes/${SPN[sp]}/${lg}`;
     let sa = []; try { sa = fs.readdirSync(base).filter((x) => /^\d{4}(-\d{2})?$/.test(x)).sort(); } catch (e) {}
@@ -562,7 +562,7 @@ console.log(`Loi des séries : ${nMatchs} matchs dans les 24 h, ${out.length} p�
       const cle = sp + '|' + lg + '|' + id; if (vusE.has(cle)) continue; vusE.add(cle);
       if (sp === 'rugby' && (lg === '271937' || lg === '272073') && vusE.has('rugby|270559|' + id)) continue;   /* 20261114g : club du Top 14 = une seule ligne */
       const nom = (noms[id] && noms[id][0]) || (eqj && eqj[id] && eqj[id][0]) || ''; if (!nom) continue;
-      IX.push([sp, lg, ligN || lg, String(id), nom, (noms[id] && noms[id][1]) || (sp === 'rugby' ? `https://a.espncdn.com/i/teamlogos/rugby/teams/500/${id}.png` : '')]);
+      IX.push([sp, lg, ligN || lg, String(id), nom, (noms[id] && noms[id][1]) || (sp === 'rugby' ? `https://a.espncdn.com/i/teamlogos/rugby/teams/500/${id}.png` : lg === 'nbl' && eqj && eqj[id] && eqj[id][1] ? `https://a.espncdn.com/i/teamlogos/nbl/500-dark/${String(eqj[id][1]).toLowerCase()}.png` : '')   /* 20261231e : logo NBL = sigle (vérifié 200) */]);
     }
   }
   /* 20261113h : sélections nationales (toutes celles vues dans les compétitions archivées), lg 'sel' ; l'appli met le nom français */
